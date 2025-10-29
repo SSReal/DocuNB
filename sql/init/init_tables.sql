@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS chunks (
 
 CREATE TABLE IF NOT EXISTS chats (
     message_id TEXT PRIMARY KEY,
-    notebook_id TEXT REFERENCES notebooks(id),
+    notebook_id TEXT DEFAULT '__deleted' REFERENCES notebooks(id) ON DELETE SET DEFAULT,
     chat_id TEXT,
     message_role TEXT,
     content TEXT,

@@ -9,6 +9,7 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 from dotenv import load_dotenv
 
+from LLM import FileContent, get_title_and_desc
 from embedding import get_embedding
 from utils import get_file_content
 from database.models import ChatMessage, Chunk, File, Notebook, SearchResult
@@ -135,6 +136,24 @@ class DatabaseClient:
         rows = self.cursor.fetchall()
         return self._rows_to_chunks(rows)
 
+    def update_notebook(
+        self,
+        id: str,
+        title: Optional[str] = None,
+        description: Optional[str] = None,
+    ):
+        if title is not None:
+            self.cursor.execute(
+                "UPDATE notebooks SET title = %s WHERE id = %s",
+                (title, id),
+            )
+        if description is not None:
+            self.cursor.execute(
+                "UPDATE notebooks SET description = %s WHERE id = %s",
+                (description, id),
+            )
+        self.conn.commit()
+
     def create_notebook(
         self,
         id: str,
@@ -159,8 +178,24 @@ class DatabaseClient:
             all_chunks.append({"file_id": file_id, "chunk_ids": file_chunks})
 
         # TODO: generate a title and description for the notebook if not provided
+        if title is None or description is None:
+            title_desc = get_title_and_desc([FileContent(file) for file in files])
 
-        return {"notebook_id": id, "files": all_chunks}
+            print(title_desc)
+
+            if title is None:
+                title = title_desc.title
+            if description is None:
+                description = title_desc.description
+
+            self.update_notebook(id, title=title, description=description)
+
+        return {
+            "notebook_id": id,
+            "title": title,
+            "description": description,
+            "files": all_chunks,
+        }
 
     def get_all_notebooks(self) -> List[Notebook]:
         self.cursor.execute("SELECT * FROM notebooks")
