@@ -23,7 +23,7 @@ def get_notebooks(db: DatabaseClient = Depends(get_db)):
     return {"data": db.get_all_notebooks()}
 
 
-@app.get("/notebooks/:notebook_id")
+@app.get("/notebooks/{notebook_id}")
 def get_notebook_by_id(notebook_id: str, db: DatabaseClient = Depends(get_db)):
     notebook = db.get_notebook_by_id(notebook_id)
     if notebook:
@@ -31,7 +31,7 @@ def get_notebook_by_id(notebook_id: str, db: DatabaseClient = Depends(get_db)):
     return HTTPException(status_code=404, detail="Notebook not found")
 
 
-@app.get("/notebooks/:notebook_id/files")
+@app.get("/notebooks/{notebook_id}/files")
 def get_files_for_notebook(notebook_id: str, db: DatabaseClient = Depends(get_db)):
     files = db.get_files_for_notebook(notebook_id)
     if files:
@@ -52,7 +52,7 @@ def create_notebook(
     )
 
 
-@app.post("/notebooks/:notebook_id/files")
+@app.post("/notebooks/{notebook_id}/files")
 def add_files_to_notebook(
     notebook_id: str,
     files: List[UploadFile] = File(...),
@@ -65,7 +65,7 @@ def add_files_to_notebook(
     return Response(status_code=201, content=json.dumps({"data": ids}))
 
 
-@app.delete("/notebooks/:notebook_id")
+@app.delete("/notebooks/{notebook_id}")
 def delete_notebook(notebook_id: str, db: DatabaseClient = Depends(get_db)):
     if not db.get_notebook_by_id(notebook_id):
         return HTTPException(status_code=404, detail="Notebook not found")
@@ -74,12 +74,12 @@ def delete_notebook(notebook_id: str, db: DatabaseClient = Depends(get_db)):
     return {"detail": "Notebook and its files deleted successfully"}
 
 
-@app.get("/files/:file_id/chunks")
+@app.get("/files/{file_id}/chunks")
 def get_file_chunks(file_id: str, db: DatabaseClient = Depends(get_db)):
     return {"data": db.get_chunks_for_file(file_id)}
 
 
-@app.get("/notebooks/:notebook_id/chunks")
+@app.get("/notebooks/{notebook_id}/chunks")
 def get_notebook_chunks(notebook_id: str, db: DatabaseClient = Depends(get_db)):
     return {"data": db.get_chunks_for_notebook(notebook_id)}
 
@@ -94,7 +94,7 @@ def search_files(query: str, notebook_id: str, db: DatabaseClient = Depends(get_
     return {"results": results}
 
 
-@app.delete("/files/chunk/:chunk_id")
+@app.delete("/files/chunk/{chunk_id}")
 def delete_chunk(chunk_id: str, db: DatabaseClient = Depends(get_db)):
     if not db.chunk_exists(chunk_id):
         return HTTPException(status_code=404, detail="Chunk not found")
@@ -103,7 +103,7 @@ def delete_chunk(chunk_id: str, db: DatabaseClient = Depends(get_db)):
     return {"detail": "Chunk deleted successfully"}
 
 
-@app.delete("/files/:file_id")
+@app.delete("/files/{file_id}")
 def delete_file(file_id: str, db: DatabaseClient = Depends(get_db)):
     file = db.get_file_by_id(file_id)
     if not file:
@@ -177,7 +177,7 @@ def post_chat_message(
     return {"response": assistant_message, "chat_id": inserted.chat_id}
 
 
-@app.get("/chat/:chat_id")
+@app.get("/chat/{chat_id}")
 def get_chat_history(
     chat_id: str,
     db: DatabaseClient = Depends(get_db),
