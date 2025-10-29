@@ -1,9 +1,12 @@
+import datetime
 import json
+from re import L
 from typing import List, Optional
 from uuid import uuid4
 from fastapi import Depends, FastAPI, File, HTTPException, Response, UploadFile
+from openai import BaseModel
 from LLM import get_chat_response
-from database.models import ChatMessage
+from database.models import ChatMessage, ChunkMetadata
 from database.client import get_db
 from database.client import DatabaseClient
 from utils import get_file_content
@@ -11,6 +14,27 @@ from embedding import get_embedding
 
 
 app = FastAPI()
+
+
+class ChunkOut(BaseModel):
+    id: str
+    notebook_id: str
+    file_id: str
+    content: str
+    created_at: Optional[datetime.datetime] = None
+    metadata: ChunkMetadata
+
+
+class ChunksResponse(BaseModel):
+    data: List[ChunkOut]
+
+
+class SearchResultOut(ChunkOut):
+    cosine_distance: Optional[float] = None
+
+
+class SearchResponse(BaseModel):
+    results: List[SearchResultOut]
 
 
 @app.get("/hello")
@@ -74,17 +98,17 @@ def delete_notebook(notebook_id: str, db: DatabaseClient = Depends(get_db)):
     return {"detail": "Notebook and its files deleted successfully"}
 
 
-@app.get("/files/{file_id}/chunks")
+@app.get("/files/{file_id}/chunks", response_model=ChunksResponse)
 def get_file_chunks(file_id: str, db: DatabaseClient = Depends(get_db)):
     return {"data": db.get_chunks_for_file(file_id)}
 
 
-@app.get("/notebooks/{notebook_id}/chunks")
+@app.get("/notebooks/{notebook_id}/chunks", response_model=ChunksResponse)
 def get_notebook_chunks(notebook_id: str, db: DatabaseClient = Depends(get_db)):
     return {"data": db.get_chunks_for_notebook(notebook_id)}
 
 
-@app.get("/search")
+@app.get("/search", response_model=SearchResponse)
 def search_files(query: str, notebook_id: str, db: DatabaseClient = Depends(get_db)):
     embedding = get_embedding(query)
     # Perform a similarity search in the database using the embedding
