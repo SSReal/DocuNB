@@ -38,3 +38,12 @@ services:
       watch:
         - path: ./api
           action: rebuild
+
+  ui:
+    build: ./ui
+    ports:
+      - "3000:80"
+    environment:
+      VITE_API_URL: http://api:8000
+    depends_on:
+      - api

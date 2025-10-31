@@ -1,0 +1,84 @@
+body,
+html,
+#root {
+	height: 100%;
+	margin: 0;
+	font-family: Arial, sans-serif;
+}
+.container {
+	display: grid;
+	grid-template-columns: 300px 1fr 360px;
+	height: 100vh;
+	gap: 12px;
+	padding: 12px;
+	box-sizing: border-box;
+}
+.left,
+.center,
+.right {
+	background: #fff;
+	border: 1px solid #eee;
+	padding: 12px;
+	overflow: auto;
+	border-radius: 6px;
+}
+.nb-list {
+	list-style: none;
+	padding: 0;
+	margin: 0 0 12px 0;
+}
+.nb-list li {
+	padding: 6px;
+	border-bottom: 1px solid #f0f0f0;
+	cursor: pointer;
+}
+.nb-list li:hover {
+	background: #fafafa;
+}
+.muted {
+	color: #666;
+	font-size: 13px;
+}
+.file-list {
+	list-style: none;
+	padding: 0;
+	margin: 0 0 12px 0;
+}
+.file-content {
+	background: #f9f9f9;
+	padding: 12px;
+	white-space: pre-wrap;
+	max-height: 300px;
+	overflow: auto;
+}
+.link {
+	background: none;
+	border: none;
+	color: #0366d6;
+	text-decoration: underline;
+	cursor: pointer;
+}
+.chat-window {
+	height: 60vh;
+	overflow: auto;
+	border: 1px solid #f0f0f0;
+	padding: 8px;
+	margin-bottom: 8px;
+	background: #fafafa;
+}
+.msg {
+	margin: 6px 0;
+	padding: 8px;
+	border-radius: 6px;
+}
+.msg.user {
+	background: #e6f0ff;
+	align-self: flex-end;
+}
+.msg.assistant {
+	background: #f0f0f0;
+}
+.chat-controls textarea {
+	width: 100%;
+	height: 80px;
+}
