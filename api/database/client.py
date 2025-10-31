@@ -356,6 +356,19 @@ class DatabaseClient:
         rows = self.cursor.fetchall()
         return [ChatMessage.model_validate(row) for row in rows if row is not None]
 
+    def get_chats_for_notebook(self, notebook_id: str):
+        """
+        Return a list of chats (chat_id and last message timestamp) for the given notebook,
+        ordered by most-recent activity.
+        """
+        self.cursor.execute(
+            "SELECT chat_id, MAX(created_at) AS last_at FROM chats WHERE notebook_id = %s GROUP BY chat_id ORDER BY last_at DESC",
+            (notebook_id,),
+        )
+        rows = self.cursor.fetchall()
+        # rows are RealDictCursor entries with chat_id and last_at
+        return rows
+
     def close_connection(self):
         self.cursor.close()
         self.conn.close()

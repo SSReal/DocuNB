@@ -4,6 +4,7 @@ from re import L
 from typing import List, Optional
 from uuid import uuid4
 from fastapi import Depends, FastAPI, File, HTTPException, Response, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from openai import BaseModel
 from LLM import get_chat_response
 from database.models import ChatMessage, ChunkMetadata
@@ -14,6 +15,15 @@ from embedding import get_embedding
 
 
 app = FastAPI()
+
+# Allow local UI origins (Vite/dev or nginx container on localhost:3000). Using a small allow-list for local development.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 class ChunkOut(BaseModel):
@@ -106,6 +116,13 @@ def get_file_chunks(file_id: str, db: DatabaseClient = Depends(get_db)):
 @app.get("/notebooks/{notebook_id}/chunks", response_model=ChunksResponse)
 def get_notebook_chunks(notebook_id: str, db: DatabaseClient = Depends(get_db)):
     return {"data": db.get_chunks_for_notebook(notebook_id)}
+
+
+@app.get("/notebooks/{notebook_id}/chats")
+def get_chats_for_notebook(notebook_id: str, db: DatabaseClient = Depends(get_db)):
+    # returns list of { chat_id, last_at }
+    chats = db.get_chats_for_notebook(notebook_id)
+    return {"data": chats}
 
 
 @app.get("/search", response_model=SearchResponse)
