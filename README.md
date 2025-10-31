@@ -1,105 +1,62 @@
-# DocuNB — Local RAG (Retrieval-Augmented Generation) Demo
+# DocuNB: RAG for the masses
 
-A minimal, self-contained demo showing a local RAG pipeline: document ingestion, vector embeddings stored in Postgres (pgvector), and a small FastAPI-based API that performs retrieval and prompts a local LLM.
+DocuNB is a completely offline system based on Docker that allows you to host your own RAG-n-chat models with ease and completely private by design.
 
-This repository is intended as a development / learning project rather than a production-ready product. It demonstrates how to store text chunks and their embeddings locally and run simple retrieval-augmented generation workflows.
+-   All LLM models run offline on Ollama (set up this separately).
+-   Automatic conversion of pdfs, docx files into text chunks.
+-   Local vector store for RAG.
+-   Isolated RAG islands (notebooks) with their own files and chats.
 
-## Key features
+## Setting up
 
--   Ingest files (text, PDF, DOCX) and split into chunks
--   Generate and persist embeddings for chunks in Postgres with pgvector
--   HNSW similarity search via pgvector
--   Simple FastAPI service exposing notebook/file/chunk management and a chat/search endpoint
--   Example Docker Compose stack for local testing
+### Ollama
 
-## Repo layout
+DocuNB depends on ollama running on your machine already in order to work.
+Please set up ollama and download at least two models (1 embedding model and 1 chat model).
 
--   `api/` — FastAPI application and helper modules
-    -   `server.py` — API routes and handlers
-    -   `embedding.py` — embedding generation helpers
-    -   `LLM.py` — local LLM client / chat wrapper
-    -   `utils.py` — file parsing, chunking helpers
-    -   `requirements.txt`, `Dockerfile`
--   `api/database/` — DB client and Pydantic/ORM models
-    -   `client.py` — Postgres client wrapper used by the API
-    -   `models.py` — DB models / schemas
--   `sql/init/` — SQL used to initialize the Postgres DB (pgvector enable + tables)
--   `data/` — project data and local db files (not checked-in DB credentials)
--   `docker-compose.yml` — compose stack for Postgres (pgvector) + API
--   `README.md` — this file
+### Docker
 
-## Quick start (using Docker)
+Docker needs to be installed in your system, along with docker compose.
 
-1. Copy the environment sample (if present) and update values as needed:
+### Env file
 
-```sh
-cp .env.sample .env
-# edit .env and fill database password, host settings, etc.
+1. Copy the .env.sample file as .env
+2. Modify and add your own passwords.
+
+### Starting compose project
+
+```bash
+docker compose up
 ```
 
-2. Build and start the stack:
+## Web UI
 
-```sh
-docker compose up --build
-```
+The web UI is available on the host at port 3000. (configurable via docker-compose file)
 
-This should start:
+![Web UI](assets/FullUI.png)
 
--   A Postgres instance with the `pgvector` extension enabled and tables created via the SQL in `sql/init/`.
--   The API service (FastAPI) — the container maps the internal FastAPI port to the host per `docker-compose.yml` (commonly 9999 -> 8000).
+### Notebooks View
 
-3. Open the API docs (if enabled) or test endpoints with curl/Postman at the configured host/port (e.g. `http://localhost:9999`).
+![Notebooks View](assets/Notebooks.png)
 
-## API overview
+Users can view the already existing notebooks and create new ones by uploading files.
 
-The API exposes endpoints for managing notebooks, files, chunks and chat. See `api/server.py` for implementation details. Example endpoints (implementation may vary):
+The title and description can be provided or generated automatically based on the uploaded file content.
 
--   `GET /hello` — health check
--   `GET /notebooks` — list notebooks
--   `POST /notebooks` — create a notebook (multipart upload supported)
--   `POST /notebooks/{notebook_id}/files` — attach files to a notebook
--   `GET /notebooks/{notebook_id}/files` — list files for a notebook
--   `GET /notebooks/{notebook_id}/chunks` — list chunks for a notebook
--   `GET /files/{file_id}/chunks` — list chunks for a file
--   `DELETE /files/{file_id}` — delete file and chunks
--   `DELETE /notebooks/{notebook_id}` — delete notebook and contents
--   `POST /chat` — provide a query; server retrieves similar chunks and forwards context to the LLM client
+### Files View
 
-Note: some routes in current code use colon-style params (e.g. `/notebooks/:notebook_id`) — FastAPI uses `{notebook_id}`. If you see colon-style routes, update them to FastAPI path param syntax before using in production.
+![Files View](assets/FilesView.png)
 
-## Database initialization
+The users can view the files uploaded in the selected notebook.
+They can also add new files to the notebook.
 
-SQL files used for DB setup are under `sql/init/`:
+### Chat View
 
--   `enable_vector.sql` — enables the `pgvector` extension
--   `init_tables.sql` — creates `notebooks`, `files`, `chunks` and vector column definitions (e.g. `VECTOR(768)`)
+![Chat View](assets/Chat.png)
 
-If you change your embedding model or vector dimension, update the SQL definitions and any index definitions accordingly.
+The users can chat with the LLM of their choice using the Chat view.
+The files uploaded in the selected notebook are automatically included using RAG.
 
-## Embeddings and LLM
+## API
 
--   Embeddings are produced by `api/embedding.py`. The current code assumes a local embedding model or client; check the implementation to see which service is invoked (for example, Ollama, local model, or remote API).
--   `api/LLM.py` wraps calls to a local LLM (or configured LLM backend) to produce chat responses from a prompt built using retrieved chunks.
-
-## Development notes
-
--   To iterate on the API code, edit files under `api/` and rebuild the API container.
--   To inspect data, connect to the Postgres container (port 5432) from your host or use `psql` inside the running container.
--   Error handling and authentication are minimal — this is a demo. Add proper auth, rate-limiting and input validation for production use.
-
-## Caveats / TODOs
-
--   Fix FastAPI path parameter style if colon-style params are present in `api/server.py`.
--   Improve error handling and input validation.
--   Add tests for chunking, embedding storage and retrieval logic.
--   Add a small README or inline docs under `api/` describing how to configure the embedding/LLM backend.
-
-## Files of interest
-
--   `docker-compose.yml` — compose stack for local testing
--   `api/server.py` — API routes
--   `api/embedding.py` — embedding generation
--   `api/LLM.py` — LLM client
--   `api/utils.py` — file parsing and helpers
--   `api/database/client.py` — DB client wrapper
--   `sql/init/init_tables.sql` — table definitions and vector size
+The API is also exposed to localhost at port 9999. (configurable via docker-compose file)

@@ -1,9 +1,13 @@
+import datetime
 import json
+from re import L
 from typing import List, Optional
 from uuid import uuid4
 from fastapi import Depends, FastAPI, File, HTTPException, Response, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from openai import BaseModel
 from LLM import get_chat_response
-from database.models import ChatMessage
+from database.models import ChatMessage, ChunkMetadata
 from database.client import get_db
 from database.client import DatabaseClient
 from utils import get_file_content
@@ -11,6 +15,36 @@ from embedding import get_embedding
 
 
 app = FastAPI()
+
+# Allow local UI origins (Vite/dev or nginx container on localhost:3000). Using a small allow-list for local development.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+class ChunkOut(BaseModel):
+    id: str
+    notebook_id: str
+    file_id: str
+    content: str
+    created_at: Optional[datetime.datetime] = None
+    metadata: ChunkMetadata
+
+
+class ChunksResponse(BaseModel):
+    data: List[ChunkOut]
+
+
+class SearchResultOut(ChunkOut):
+    cosine_distance: Optional[float] = None
+
+
+class SearchResponse(BaseModel):
+    results: List[SearchResultOut]
 
 
 @app.get("/hello")
@@ -23,7 +57,7 @@ def get_notebooks(db: DatabaseClient = Depends(get_db)):
     return {"data": db.get_all_notebooks()}
 
 
-@app.get("/notebooks/:notebook_id")
+@app.get("/notebooks/{notebook_id}")
 def get_notebook_by_id(notebook_id: str, db: DatabaseClient = Depends(get_db)):
     notebook = db.get_notebook_by_id(notebook_id)
     if notebook:
@@ -31,7 +65,7 @@ def get_notebook_by_id(notebook_id: str, db: DatabaseClient = Depends(get_db)):
     return HTTPException(status_code=404, detail="Notebook not found")
 
 
-@app.get("/notebooks/:notebook_id/files")
+@app.get("/notebooks/{notebook_id}/files")
 def get_files_for_notebook(notebook_id: str, db: DatabaseClient = Depends(get_db)):
     files = db.get_files_for_notebook(notebook_id)
     if files:
@@ -52,7 +86,7 @@ def create_notebook(
     )
 
 
-@app.post("/notebooks/:notebook_id/files")
+@app.post("/notebooks/{notebook_id}/files")
 def add_files_to_notebook(
     notebook_id: str,
     files: List[UploadFile] = File(...),
@@ -65,7 +99,7 @@ def add_files_to_notebook(
     return Response(status_code=201, content=json.dumps({"data": ids}))
 
 
-@app.delete("/notebooks/:notebook_id")
+@app.delete("/notebooks/{notebook_id}")
 def delete_notebook(notebook_id: str, db: DatabaseClient = Depends(get_db)):
     if not db.get_notebook_by_id(notebook_id):
         return HTTPException(status_code=404, detail="Notebook not found")
@@ -74,17 +108,24 @@ def delete_notebook(notebook_id: str, db: DatabaseClient = Depends(get_db)):
     return {"detail": "Notebook and its files deleted successfully"}
 
 
-@app.get("/files/:file_id/chunks")
+@app.get("/files/{file_id}/chunks", response_model=ChunksResponse)
 def get_file_chunks(file_id: str, db: DatabaseClient = Depends(get_db)):
     return {"data": db.get_chunks_for_file(file_id)}
 
 
-@app.get("/notebooks/:notebook_id/chunks")
+@app.get("/notebooks/{notebook_id}/chunks", response_model=ChunksResponse)
 def get_notebook_chunks(notebook_id: str, db: DatabaseClient = Depends(get_db)):
     return {"data": db.get_chunks_for_notebook(notebook_id)}
 
 
-@app.get("/search")
+@app.get("/notebooks/{notebook_id}/chats")
+def get_chats_for_notebook(notebook_id: str, db: DatabaseClient = Depends(get_db)):
+    # returns list of { chat_id, last_at }
+    chats = db.get_chats_for_notebook(notebook_id)
+    return {"data": chats}
+
+
+@app.get("/search", response_model=SearchResponse)
 def search_files(query: str, notebook_id: str, db: DatabaseClient = Depends(get_db)):
     embedding = get_embedding(query)
     # Perform a similarity search in the database using the embedding
@@ -94,7 +135,7 @@ def search_files(query: str, notebook_id: str, db: DatabaseClient = Depends(get_
     return {"results": results}
 
 
-@app.delete("/files/chunk/:chunk_id")
+@app.delete("/files/chunk/{chunk_id}")
 def delete_chunk(chunk_id: str, db: DatabaseClient = Depends(get_db)):
     if not db.chunk_exists(chunk_id):
         return HTTPException(status_code=404, detail="Chunk not found")
@@ -103,7 +144,7 @@ def delete_chunk(chunk_id: str, db: DatabaseClient = Depends(get_db)):
     return {"detail": "Chunk deleted successfully"}
 
 
-@app.delete("/files/:file_id")
+@app.delete("/files/{file_id}")
 def delete_file(file_id: str, db: DatabaseClient = Depends(get_db)):
     file = db.get_file_by_id(file_id)
     if not file:
@@ -177,7 +218,7 @@ def post_chat_message(
     return {"response": assistant_message, "chat_id": inserted.chat_id}
 
 
-@app.get("/chat/:chat_id")
+@app.get("/chat/{chat_id}")
 def get_chat_history(
     chat_id: str,
     db: DatabaseClient = Depends(get_db),
