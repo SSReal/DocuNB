@@ -6,12 +6,12 @@ from uuid import uuid4
 from fastapi import Depends, FastAPI, File, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from openai import BaseModel
-from LLM import get_chat_response
+from service.LLM import get_chat_response
 from database.models import ChatMessage, ChunkMetadata
 from database.client import get_db
 from database.client import DatabaseClient
 from utils import get_file_content
-from embedding import get_embedding
+from service.embedding import get_embedding
 
 
 app = FastAPI()

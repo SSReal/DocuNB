@@ -9,8 +9,8 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 from dotenv import load_dotenv
 
-from LLM import FileContent, get_title_and_desc
-from embedding import get_embedding
+from service.LLM import FileContent, get_title_and_desc
+from service.embedding import get_embedding
 from utils import get_file_content
 from database.models import ChatMessage, Chunk, File, Notebook, SearchResult
 
