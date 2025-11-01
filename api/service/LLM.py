@@ -39,9 +39,16 @@ class FileContent(BaseModel):
     filename: str
     content: str
 
-    @override
-    def __init__(self, file: UploadFile):
-        super().__init__(filename=file.filename, content=get_file_content(file))
+    @classmethod
+    def from_file(cls, file: UploadFile):
+        return cls(
+            filename=file.filename or "unnamed_file",
+            content=get_file_content(file),
+        )
+
+    @classmethod
+    def from_link(cls, link: str, content: str):
+        return cls(filename=link, content=content)
 
 
 def get_chat_response(messages: list):

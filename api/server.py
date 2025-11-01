@@ -1,5 +1,6 @@
 import datetime
 import json
+from os import link
 from re import L
 from typing import List, Optional
 from uuid import uuid4
@@ -77,25 +78,31 @@ def get_files_for_notebook(notebook_id: str, db: DatabaseClient = Depends(get_db
 def create_notebook(
     title: Optional[str] = None,
     description: Optional[str] = None,
-    files: List[UploadFile] = File(...),
+    files: Optional[List[UploadFile]] = File(None),
+    links: Optional[List[str]] = None,
     db: DatabaseClient = Depends(get_db),
 ):
     nb_id = str(uuid4())
     return db.create_notebook(
-        id=nb_id, title=title, description=description, files=files
+        id=nb_id,
+        title=title,
+        description=description,
+        files=files or [],
+        links=links or [],
     )
 
 
 @app.post("/notebooks/{notebook_id}/files")
 def add_files_to_notebook(
     notebook_id: str,
-    files: List[UploadFile] = File(...),
+    files: Optional[List[UploadFile]] = File(None),
+    links: Optional[List[str]] = None,
     db: DatabaseClient = Depends(get_db),
 ):
     if not db.get_notebook_by_id(notebook_id):
         return HTTPException(status_code=404, detail="Notebook not found")
 
-    ids = db.add_files_to_notebook(notebook_id, files)
+    ids = db.add_files_to_notebook(notebook_id, files or [], links or [])
     return Response(status_code=201, content=json.dumps({"data": ids}))
 
 
