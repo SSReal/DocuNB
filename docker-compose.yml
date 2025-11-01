@@ -38,6 +38,9 @@ services:
       watch:
         - path: ./api
           action: rebuild
+        - path: ./ui
+          action: rebuild
+    restart: always
 
   ui:
     build: ./ui
@@ -47,3 +50,8 @@ services:
       VITE_API_URL: http://api:8000
     depends_on:
       - api
+    develop:
+      watch:
+        - path: ./ui
+          action: rebuild
+    restart: always

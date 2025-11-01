@@ -54,6 +54,28 @@ def extract_text_from_pdf(file: BinaryIO) -> str:
     return "\n".join(out)
 
 
+def extract_text_from_link(url: str) -> str:
+    """Extract text content from a web page given its URL."""
+    import requests
+    from bs4 import BeautifulSoup
+
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+        "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.6 Safari/605.1.15",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    }
+
+    try:
+        response = requests.get(url, headers=headers)
+        response.raise_for_status()
+        soup = BeautifulSoup(response.content, "html.parser")
+        text = soup.get_text(separator="\n", strip=True)
+        return text
+    except requests.RequestException as e:
+        raise RuntimeError(f"Failed to fetch URL {url}: {e}") from e
+
+
 def get_file_content(file: UploadFile) -> str:
     """Extract text content from an uploaded file based on its content type."""
     content_type: str = file.content_type or ""

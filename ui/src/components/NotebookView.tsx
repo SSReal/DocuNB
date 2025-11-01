@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { getNotebook, getFilesForNotebook, addFilesToNotebook, getChunksForFile } from "../api";
 
 export default function NotebookView({ notebookId }: { notebookId: string }) {
@@ -6,6 +6,9 @@ export default function NotebookView({ notebookId }: { notebookId: string }) {
     const [files, setFiles] = useState<any[]>([]);
     const [selectedFileChunks, setSelectedFileChunks] = useState<string>("");
     const [newFiles, setNewFiles] = useState<FileList | null>(null);
+    const fileInputRef = useRef<HTMLInputElement | null>(null);
+    const [links, setLinks] = useState<string[]>([]);
+    const [newLink, setNewLink] = useState("");
 
     useEffect(() => {
         if (!notebookId) return;
@@ -22,11 +25,38 @@ export default function NotebookView({ notebookId }: { notebookId: string }) {
 
     async function onAddFiles(e: React.FormEvent) {
         e.preventDefault();
-        if (!newFiles || newFiles.length === 0) return;
         const fd = new FormData();
-        for (let i = 0; i < newFiles.length; i++) fd.append("files", newFiles[i]);
+
+        // append files only if present (files are optional for this operation)
+        if (newFiles && newFiles.length > 0) {
+            for (let i = 0; i < newFiles.length; i++) fd.append("files", newFiles[i]);
+        }
+
+        // append any links added by the user
+        for (const l of links) {
+            fd.append("links", l);
+        }
+
+        // If nothing provided, do nothing
+        if ((!(newFiles && newFiles.length > 0)) && links.length === 0) return;
+
         await addFilesToNotebook(notebookId, fd);
+        setNewFiles(null);
+        setLinks([]);
+        setNewLink("");
+        if (fileInputRef.current) fileInputRef.current.value = "";
         await load();
+    }
+
+    function addLink() {
+        const v = newLink.trim();
+        if (!v) return;
+        setLinks((s) => [...s, v]);
+        setNewLink("");
+    }
+
+    function removeLink(idx: number) {
+        setLinks((s) => s.filter((_, i) => i !== idx));
     }
 
     async function viewFile(fileId: string) {
@@ -50,7 +80,24 @@ export default function NotebookView({ notebookId }: { notebookId: string }) {
                     </ul>
 
                     <form onSubmit={onAddFiles}>
-                        <input type="file" multiple onChange={(e) => setNewFiles(e.target.files)} />
+                        <input ref={fileInputRef} type="file" multiple onChange={(e) => setNewFiles(e.target.files)} />
+
+                        <div style={{ marginTop: 8 }}>
+                            <label>Add links (optional)</label>
+                            <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+                                <input placeholder="https://..." value={newLink} onChange={(e) => setNewLink(e.target.value)} />
+                                <button type="button" onClick={addLink}>Add</button>
+                            </div>
+                            <ul className="links-list">
+                                {links.map((l, i) => (
+                                    <li key={i} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                                        <a href={l} target="_blank" rel="noreferrer">{l}</a>
+                                        <button type="button" onClick={() => removeLink(i)}>Remove</button>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+
                         <button type="submit">Add files</button>
                     </form>
 

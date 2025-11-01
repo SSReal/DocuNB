@@ -9,9 +9,9 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 from dotenv import load_dotenv
 
-from LLM import FileContent, get_title_and_desc
-from embedding import get_embedding
-from utils import get_file_content
+from service.LLM import FileContent, get_title_and_desc
+from service.embedding import get_embedding
+from utils import extract_text_from_link, get_file_content
 from database.models import ChatMessage, Chunk, File, Notebook, SearchResult
 
 
@@ -81,16 +81,26 @@ class DatabaseClient:
     def create_file(
         self,
         id: str,
-        file: UploadFile,
         notebook_id: str,
         content_type: str,
         metadata: dict = {},
+        file: Optional[UploadFile] = None,
+        content: str = "",
     ):
-        # store the file in uploaded_files directory
-        filename = file.filename or ".txt"
-        with open(f"/data/uploaded_files/{id}_{filename}", "wb") as f:
-            file.file.seek(0)
-            f.write(file.file.read())
+        if file is None and content is None:
+            raise ValueError("Either file or content must be provided")
+
+        if file is not None:
+            # file takes precedence over content
+            content = get_file_content(file)
+            filename = file.filename or ".txt"
+            with open(f"/data/uploaded_files/{id}_{filename}", "wb") as f:
+                file.file.seek(0)
+                f.write(file.file.read())
+        else:
+            filename = f"{id}.txt"
+            with open(f"/data/uploaded_files/{filename}", "w", encoding="utf-8") as f:
+                f.write(content)
 
         # insert record into database
         self.cursor.execute(
@@ -100,7 +110,6 @@ class DatabaseClient:
         self.conn.commit()
 
         # read file content and store as chunks
-        content = get_file_content(file)
         print("content of file:", content)
         return self.store_as_chunks(
             content,
@@ -160,6 +169,7 @@ class DatabaseClient:
         title: Optional[str] = None,
         description: Optional[str] = None,
         files: List[UploadFile] = [],
+        links: List[str] = [],
     ):
         self.cursor.execute(
             "INSERT INTO notebooks (id, title, description) VALUES (%s, %s, %s)",
@@ -170,16 +180,35 @@ class DatabaseClient:
         for file in files:
             file_id = str(uuid4())
             file_chunks = self.create_file(
-                file_id,
-                file,
+                id=file_id,
                 notebook_id=id,
                 content_type=file.content_type or "unknown",
+                file=file,
             )
             all_chunks.append({"file_id": file_id, "chunk_ids": file_chunks})
 
-        # TODO: generate a title and description for the notebook if not provided
+        link_contents = []
+        for link in links:
+            file_id = str(uuid4())
+            link_content = extract_text_from_link(link)
+            link_contents.append(link_content)
+            file_chunks = self.create_file(
+                id=file_id,
+                notebook_id=id,
+                content_type="text/plain",
+                content=link_content,
+                metadata={"source_link": link},
+            )
+            all_chunks.append({"file_id": file_id, "chunk_ids": file_chunks})
+
         if title is None or description is None:
-            title_desc = get_title_and_desc([FileContent(file) for file in files])
+            title_desc = get_title_and_desc(
+                [FileContent.from_file(file) for file in files]
+                + [
+                    FileContent.from_link(link, link_contents[idx])
+                    for idx, link in enumerate(links)
+                ]
+            )
 
             print(title_desc)
 
@@ -212,18 +241,31 @@ class DatabaseClient:
         return None
 
     def add_files_to_notebook(
-        self, notebook_id: str, files: List[UploadFile]
+        self, notebook_id: str, files: List[UploadFile] = [], links: List[str] = []
     ) -> List[dict]:
         all_chunks = []
         for file in files:
             file_id = str(uuid4())
             file_chunks = self.create_file(
-                file_id,
-                file,
+                id=file_id,
                 notebook_id=notebook_id,
                 content_type=file.content_type or "unknown",
+                file=file,
             )
             all_chunks.append({"file_id": file_id, "chunk_ids": file_chunks})
+
+        for link in links:
+            file_id = str(uuid4())
+            link_content = extract_text_from_link(link)
+            file_chunks = self.create_file(
+                id=file_id,
+                notebook_id=notebook_id,
+                content_type="text/plain",
+                content=link_content,
+                metadata={"source_link": link},
+            )
+            all_chunks.append({"file_id": file_id, "chunk_ids": file_chunks})
+
         return all_chunks
 
     def delete_notebook(self, notebook_id: str):

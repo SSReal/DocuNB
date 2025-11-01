@@ -1,5 +1,5 @@
 import os
-from LLM import client
+from .LLM import client
 
 EMBEDDING_MODEL = os.getenv("OLLAMA_EMBEDDING_MODEL", "embeddinggemma:300m")
 
